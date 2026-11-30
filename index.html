@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<title>Тренировочный календарь</title>
+<meta name="description" content="Календарь тренировок: отмечай дни отдыха, тренировок и спортпита" />
+<style>
+  :root{
+    --bg:#0B0F17; --bg-elevated:#10151F; --surface:#151B26; --surface-alt:#1C2433;
+    --border:#242D3D; --border-light:#2E394C; --text:#F3F6FB; --text-muted:#8A93A6; --text-faint:#5B6578;
+    --green:#22C55E; --green-bg:#163626; --red:#F2495C; --red-bg:#3A1620; --amber:#FBBF24;
+    --blue:#3B82F6; --purple:#8B5CF6; --empty:#1A2030;
+    color-scheme: dark;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; margin:0; padding:0; }
+  body{
+    background:#05070b; color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    display:flex; justify-content:center;
+  }
+  #app{
+    position:relative; width:100%; max-width:480px; min-height:100dvh;
+    background:var(--bg); display:flex; flex-direction:column; overflow:hidden;
+    box-shadow:0 0 60px rgba(0,0,0,0.6);
+  }
+  main{ flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding-bottom:96px; }
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  /* ---------- Header ---------- */
+  .header{ display:flex; justify-content:space-between; align-items:flex-start; padding:18px 20px 10px; }
+  .header h1{ font-size:24px; font-weight:800; margin:0; text-transform:capitalize; }
+  .header .subtitle{ color:var(--text-muted); font-size:13px; margin-top:2px; }
+  .header-btns{ display:flex; align-items:center; gap:8px; }
+  .icon-btn{
+    width:36px; height:36px; border-radius:18px; background:var(--surface); border:1px solid var(--border);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text);
+  }
+  .icon-btn:active{ opacity:0.7; }
+  .today-btn{
+    padding:0 12px; height:36px; border-radius:18px; background:var(--surface-alt); border:1px solid var(--border);
+    color:var(--text); font-size:12px; font-weight:700; cursor:pointer;
+  }
+
+  /* ---------- Summary pills ---------- */
+  .summary-row{ display:flex; gap:8px; padding:0 20px; margin-bottom:14px; flex-wrap:wrap; }
+  .summary-pill{
+    display:flex; align-items:center; gap:6px; padding:6px 10px; border-radius:14px; border:1px solid;
+    background:var(--surface); font-size:12px; font-weight:600;
+  }
+  .summary-dot{ width:7px; height:7px; border-radius:4px; }
+
+  /* ---------- Calendar grid ---------- */
+  .weekdays-row{ display:flex; padding:0 15px; margin-bottom:4px; }
+  .weekday-label{ flex:1; text-align:center; color:var(--text-faint); font-size:12px; font-weight:700; }
+  .weekday-label.weekend{ color:#C6A8FF; }
+  .grid{ padding:0 12px; }
+  .week-row{ display:flex; }
+  .day-cell{
+    flex:1; aspect-ratio:0.82; margin:3px; border-radius:12px; border:1px solid var(--border);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; padding:6px 2px;
+    position:relative; cursor:pointer; background:var(--empty); user-select:none;
+  }
+  .day-cell:active{ opacity:0.7; }
+  .day-cell.dim{ opacity:0.45; }
+  .day-cell.today{ border-width:2px; border-color:var(--blue); }
+  .day-cell.training{ background:var(--green-bg); border-color:var(--green); }
+  .day-cell.rest{ background:var(--red-bg); border-color:var(--red); }
+  .day-num{ font-size:14px; font-weight:600; color:var(--text); }
+  .day-cell.weekend-day .day-num{ color:#C6A8FF; }
+  .day-cell.training .day-num{ color:#D7FFE8; font-weight:800; }
+  .day-cell.rest .day-num{ color:#FFE0E5; font-weight:800; }
+  .day-indicators{ display:flex; align-items:center; justify-content:center; gap:2px; margin-top:4px; height:10px; }
+  .muscle-dot{ width:5px; height:5px; border-radius:3px; }
+  .supp-badge{
+    position:absolute; top:3px; right:3px; width:14px; height:14px; border-radius:7px; background:var(--amber);
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  /* ---------- Cards / sections (stats & settings) ---------- */
+  .section-title{ font-size:17px; font-weight:800; margin:18px 20px 12px; }
+  .cards-row{ display:flex; gap:10px; padding:0 20px; margin-bottom:14px; }
+  .stat-card{
+    flex:1; background:var(--surface); border-radius:18px; border:1.5px solid; padding:16px 8px;
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+  }
+  .stat-card .value{ font-size:22px; font-weight:800; }
+  .stat-card .label{ color:var(--text-muted); font-size:12px; font-weight:600; }
+  .big-card{
+    display:flex; align-items:center; margin:0 20px 12px; padding:18px; background:var(--surface);
+    border-radius:18px; border:1px solid var(--border);
+  }
+  .big-card .info{ flex:1; }
+  .big-card .title{ font-size:15px; font-weight:700; }
+  .big-card .sub{ color:var(--text-muted); font-size:12px; margin-top:3px; }
+  .big-card .value{ font-size:24px; font-weight:800; color:var(--green); }
+  .panel{
+    margin:0 20px 20px; background:var(--surface); border-radius:18px; border:1px solid var(--border);
+    padding:16px; display:flex; flex-direction:column; gap:14px;
+  }
+  .muscle-bar-row{ display:flex; align-items:center; gap:10px; }
+  .muscle-label-wrap{ display:flex; align-items:center; gap:7px; width:88px; flex-shrink:0; }
+  .muscle-label{ font-size:13px; font-weight:600; }
+  .bar-track{ flex:1; height:8px; border-radius:4px; background:var(--surface-alt); overflow:hidden; }
+  .bar-fill{ height:100%; border-radius:4px; }
+  .muscle-count{ color:var(--text-muted); font-size:12px; font-weight:700; width:20px; text-align:right; }
+
+  .legend-row{ display:flex; align-items:center; gap:12px; }
+  .legend-swatch{ width:30px; height:30px; border-radius:9px; border:1.5px solid; flex-shrink:0; }
+  .legend-badge-swatch{
+    width:30px; height:30px; border-radius:9px; display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+  .legend-title{ font-size:13.5px; font-weight:700; }
+  .legend-sub{ color:var(--text-muted); font-size:11.5px; margin-top:2px; }
+
+  .muscle-list-row{ display:flex; align-items:center; gap:10px; }
+  .legend-dot{ width:10px; height:10px; border-radius:5px; flex-shrink:0; }
+
+  .reset-btn{
+    display:flex; align-items:center; justify-content:center; gap:8px; padding:14px; border-radius:14px;
+    border:1.5px solid var(--red); background:var(--red-bg); color:var(--red); font-weight:800; font-size:14px;
+    cursor:pointer;
+  }
+  .reset-btn:active{ opacity:0.75; }
+  .foot-note{ color:var(--text-faint); font-size:11.5px; text-align:center; }
+
+  /* ---------- Bottom tab bar ---------- */
+  .tabbar{
+    position:absolute; left:0; right:0; bottom:0; display:flex; background:var(--bg-elevated);
+    border-top:1px solid var(--border); padding:8px 8px calc(10px + env(safe-area-inset-bottom));
+  }
+  .tab-btn{
+    flex:1; background:none; border:none; display:flex; flex-direction:column; align-items:center; gap:3px;
+    padding:6px 0; color:var(--text-muted); font-size:11px; font-weight:700; cursor:pointer;
+  }
+  .tab-btn.active{ color:var(--green); }
+  .tab-btn svg{ width:22px; height:22px; }
+
+  /* ---------- Floating download button ---------- */
+  .download-btn{
+    position:absolute; right:16px; bottom:84px; display:flex; align-items:center; gap:8px; padding:9px 14px;
+    background:var(--surface-alt); color:var(--text); border:1px solid var(--border-light); border-radius:999px;
+    box-shadow:0 4px 16px rgba(0,0,0,0.4); font-size:12px; font-weight:700; cursor:pointer; z-index:50;
+  }
+  .download-btn:active{ opacity:0.8; }
+  .download-btn svg{ width:14px; height:14px; flex-shrink:0; }
+
+  /* ---------- Modal ---------- */
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(3,6,12,0.65); display:flex; align-items:flex-end; justify-content:center;
+    z-index:200;
+  }
+  .modal-backdrop[hidden]{ display:none; }
+  .modal-sheet{
+    width:100%; max-width:480px; background:var(--bg-elevated); border-top:1px solid var(--border);
+    border-top-left-radius:28px; border-top-right-radius:28px; padding:10px 20px calc(34px + env(safe-area-inset-bottom));
+    animation:slideUp 0.25s ease-out;
+  }
+  @keyframes slideUp{ from{ transform:translateY(100%); } to{ transform:translateY(0); } }
+  .modal-handle{ width:40px; height:4px; border-radius:2px; background:var(--border); margin:0 auto 14px; }
+  .modal-title{ font-size:20px; font-weight:800; margin-bottom:18px; text-transform:capitalize; }
+  .segment-row{ display:flex; gap:10px; margin-bottom:6px; }
+  .segment-btn{
+    flex:1; display:flex; align-items:center; justify-content:center; gap:7px; padding:13px; border-radius:14px;
+    border:1.5px solid var(--border); background:var(--surface); color:var(--text-muted); font-weight:700;
+    font-size:14px; cursor:pointer;
+  }
+  .segment-btn.active-training{ background:var(--green-bg); border-color:var(--green); color:var(--green); }
+  .segment-btn.active-rest{ background:var(--red-bg); border-color:var(--red); color:var(--red); }
+  .muscles-block{ margin-top:18px; }
+  .muscles-block .label{ font-size:14px; font-weight:700; color:var(--text); }
+  .chips-wrap{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .chip{
+    display:flex; align-items:center; gap:6px; padding:8px 12px; border-radius:20px; border:1.5px solid var(--border);
+    background:var(--surface-alt); color:var(--text-muted); font-size:13px; font-weight:600; cursor:pointer;
+  }
+  .chip.active{ color:var(--text); }
+  .chip-dot{ width:8px; height:8px; border-radius:4px; }
+  .supplement-row{
+    display:flex; align-items:center; justify-content:space-between; margin-top:22px; padding:14px;
+    background:var(--surface); border-radius:14px; border:1px solid var(--border);
+  }
+  .supplement-label-wrap{ display:flex; align-items:center; gap:10px; font-size:14px; font-weight:700; }
+  .switch{ position:relative; width:46px; height:28px; flex-shrink:0; }
+  .switch input{ opacity:0; width:0; height:0; }
+  .switch-track{
+    position:absolute; inset:0; background:var(--surface-alt); border-radius:14px; cursor:pointer; transition:background 0.15s;
+  }
+  .switch-track::before{
+    content:""; position:absolute; width:22px; height:22px; left:3px; top:3px; background:#5B6578; border-radius:50%;
+    transition:transform 0.15s, background 0.15s;
+  }
+  .switch input:checked + .switch-track{ background:rgba(251,191,36,0.6); }
+  .switch input:checked + .switch-track::before{ transform:translateX(18px); background:var(--amber); }
+  .actions-row{ display:flex; gap:10px; margin-top:24px; }
+  .clear-btn{
+    display:flex; align-items:center; gap:6px; padding:14px 16px; border-radius:14px; border:1px solid var(--border);
+    background:none; color:var(--text-muted); font-weight:700; font-size:14px; cursor:pointer;
+  }
+  .save-btn{
+    flex:1; display:flex; align-items:center; justify-content:center; padding:14px; border-radius:14px; border:none;
+    background:var(--green); color:#07210F; font-weight:800; font-size:15px; cursor:pointer;
+  }
+  .save-btn:active, .clear-btn:active{ opacity:0.8; }
+
+  @media (min-width:481px){
+    body{ background:#05070b; }
+    #app{ margin:20px 0; border-radius:20px; min-height:calc(100dvh - 40px); }
+  }
+</style>
+  <script data-arena-recording="true">(function(){
+"use strict";
+var SK="__arena_rec",RRWEB_CDN="https://cdn.jsdelivr.net/npm/rrweb@2.0.0-alpha.4/dist/rrweb.min.js";
+var MAX_RECORDING_MS=600000,MAX_RRWEB_EVENTS=30000,MAX_INTERACTIONS=5000,MAX_CURSOR_POINTS=10000,recStopped=false;
+var stored=null;try{var raw=sessionStorage.getItem(SK);if(raw)stored=JSON.parse(raw);}catch(ex){}
+var meta=stored?stored.m||null:null,rrwebEvents=stored?stored.r||[]:[],rrwebStarted=false,startTime=stored?stored.st||Date.now():Date.now();
+var interactions=stored?stored.i||[]:[],cursorPath=stored?stored.c||[]:[],lastCursorSample=0,lastScrollSample=0;
+var pageHeight=document.documentElement.scrollHeight;
+var viewport={width:window.innerWidth,height:window.innerHeight};
+function isCapped(){if(recStopped)return true;if(Date.now()-startTime>=MAX_RECORDING_MS){recStopped=true;return true;}return false;}
+function persist(){try{var d=JSON.stringify({r:rrwebEvents,i:interactions,c:cursorPath,m:meta,st:startTime});sessionStorage.setItem(SK,d);}catch(ex){rrwebEvents=rrwebEvents.slice(Math.floor(rrwebEvents.length/2));try{sessionStorage.setItem(SK,JSON.stringify({r:rrwebEvents,i:interactions,c:cursorPath,m:meta,st:startTime}));}catch(ex2){}}}
+setInterval(persist,5000);
+window.addEventListener("resize",function(){viewport={width:window.innerWidth,height:window.innerHeight};pageHeight=document.documentElement.scrollHeight;});
+document.addEventListener("click",function(e){if(isCapped()||interactions.length>=MAX_INTERACTIONS)return;var el=e.target;var tag=el.tagName?el.tagName.toLowerCase():"";var text=(el.textContent||"").trim().substring(0,80);var classes=el.className&&typeof el.className==="string"?el.className.substring(0,120):"";interactions.push({type:"click",t:Date.now()-startTime,x:Math.round(e.clientX),y:Math.round(e.clientY),element:{tag:tag,text:text,classes:classes}});},true);
+window.addEventListener("scroll",function(){if(isCapped()||interactions.length>=MAX_INTERACTIONS)return;var now=Date.now();if(now-lastScrollSample<200)return;lastScrollSample=now;var scrollY=Math.round(window.scrollY||window.pageYOffset||0);var depthPct=pageHeight>viewport.height?Math.min(100,Math.round(((scrollY+viewport.height)/pageHeight)*100)):100;interactions.push({type:"scroll",t:now-startTime,y:scrollY,depth_pct:depthPct});},{passive:true});
+document.addEventListener("mousemove",function(e){if(isCapped()||cursorPath.length>=MAX_CURSOR_POINTS)return;var now=Date.now();if(now-lastCursorSample<250)return;lastCursorSample=now;cursorPath.push([Math.round(e.clientX),Math.round(e.clientY),now-startTime]);},{passive:true});
+document.addEventListener("keydown",function(e){if(isCapped()||interactions.length>=MAX_INTERACTIONS)return;if(e.target&&(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA"))return;interactions.push({type:"keydown",t:Date.now()-startTime,key:e.key});},true);
+function buildAnalytics(){if(!meta)return null;var ph=document.documentElement.scrollHeight;var maxScroll=0,clickElements={},firstClick=null,firstScroll=null,totalDistance=0;for(var i=0;i<interactions.length;i++){var ev=interactions[i];if(ev.type==="scroll"){if(ev.depth_pct>maxScroll)maxScroll=ev.depth_pct;if(!firstScroll)firstScroll=ev.t;}if(ev.type==="click"){if(!firstClick)firstClick=ev.t;var key=ev.element.tag+":"+ev.element.text.substring(0,30);clickElements[key]=true;}}for(var j=1;j<cursorPath.length;j++){var dx=cursorPath[j][0]-cursorPath[j-1][0];var dy=cursorPath[j][1]-cursorPath[j-1][1];totalDistance+=Math.sqrt(dx*dx+dy*dy);}var duration=Date.now()-startTime;var clickHeatmap=[];for(var k=0;k<interactions.length;k++){if(interactions[k].type==="click")clickHeatmap.push([interactions[k].x,interactions[k].y]);}return{generation_id:meta.generationId,tournament_id:meta.tournamentId,started_at:new Date(startTime).toISOString(),ended_at:new Date().toISOString(),duration_ms:duration,viewport:viewport,page_height:ph,interactions:interactions,cursor_path:cursorPath,click_heatmap:clickHeatmap,summary:{total_clicks:clickHeatmap.length,total_scrolls:interactions.filter(function(e){return e.type==="scroll";}).length,max_scroll_depth_pct:maxScroll,unique_elements_clicked:Object.keys(clickElements).length,time_to_first_click_ms:firstClick,time_to_first_scroll_ms:firstScroll,cursor_distance_px:Math.round(totalDistance),active_time_ms:duration}};}
+function loadRrweb(){if(rrwebStarted)return;rrwebStarted=true;var s=document.createElement("script");s.src=RRWEB_CDN;s.onload=function(){var rec=(window.rrweb&&window.rrweb.record)||window.rrwebRecord;if(!rec)return;rec({emit:function(event){if(rrwebEvents.length>=MAX_RRWEB_EVENTS||isCapped())return;rrwebEvents.push(event);}});};s.onerror=function(){};document.head.appendChild(s);}
+window.addEventListener("message",function(e){if(!e.data||typeof e.data.type!=="string")return;if(e.data.type==="arena:init"){if(!meta)startTime=Date.now();meta={generationId:e.data.generationId||e.data.modelId,tournamentId:e.data.tournamentId};persist();loadRrweb();if(e.source)e.source.postMessage({type:"arena:init-ack",generationId:meta.generationId},"*");}if(e.data.type==="arena:flush"){var resp={type:"arena:recording-data",generationId:meta?meta.generationId:null,rrwebEvents:rrwebEvents,analytics:buildAnalytics()};try{sessionStorage.removeItem(SK);}catch(ex){}if(e.source)e.source.postMessage(resp,"*");}});
+loadRrweb();
+})();</script>
+  <script data-arena-views="true">(function(){var isTop=false;try{isTop=window.self===window.top;}catch(e){}if(!isTop)return;window.__ARENA_META={generationId:"claude-sonnet-5",tournamentId:"ced1165b-13f2-4e38-91f4-3072f57389f8"};var payload={tournamentId:"ced1165b-13f2-4e38-91f4-3072f57389f8",modelId:"claude-sonnet-5"};try{var r=document.referrer;if(r){var u=new URL(r);payload.referrerDomain=u.hostname;}}catch(e){}try{var vid=null;try{vid=localStorage.getItem('arena_vid');}catch(e){}if(!vid){vid=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():(Date.now().toString(36)+Math.random().toString(36).slice(2)).slice(0,32);try{localStorage.setItem('arena_vid',vid);}catch(e){}}if(vid)payload.viewerId=vid;}catch(e){}try{fetch("https://www.designarena.ai/api/agon/page-views",{"method":"POST","headers":{"Content-Type":"application/json"},"body":JSON.stringify(payload),"keepalive":true});}catch(e){}})();</script>
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= CALENDAR VIEW ================= -->
+  <section class="view active" id="view-calendar">
+    <div class="header">
+      <div>
+        <h1 id="cal-month-label">Месяц</h1>
+        <div class="subtitle">Твой тренировочный календарь</div>
+      </div>
+      <div class="header-btns">
+        <button class="icon-btn" id="btn-prev-month" aria-label="Предыдущий месяц"></button>
+        <button class="today-btn" id="btn-today">Сегодня</button>
+        <button class="icon-btn" id="btn-next-month" aria-label="Следующий месяц"></button>
+      </div>
+    </div>
+    <div class="summary-row" id="summary-row"></div>
+    <div class="weekdays-row" id="weekdays-row"></div>
+    <div class="grid" id="calendar-grid"></div>
+  </section>
+
+  <!-- ================= STATS VIEW ================= -->
+  <section class="view" id="view-stats">
+    <div class="header">
+      <div>
+        <h1>Статистика</h1>
+      </div>
+    </div>
+    <div class="header-btns" style="padding:0 20px 16px; display:flex; align-items:center; gap:14px;">
+      <button class="icon-btn" id="btn-stats-prev" aria-label="Предыдущий месяц"></button>
+      <div class="subtitle" id="stats-month-label" style="text-transform:capitalize;"></div>
+      <button class="icon-btn" id="btn-stats-next" aria-label="Следующий месяц"></button>
+    </div>
+    <div class="cards-row" id="stats-cards"></div>
+    <div class="big-card" id="stats-consistency"></div>
+    <div class="big-card" id="stats-streak"></div>
+    <div class="section-title">Мышцы за месяц</div>
+    <div class="panel" id="stats-muscles"></div>
+  </section>
+
+  <!-- ================= SETTINGS VIEW ================= -->
+  <section class="view" id="view-settings">
+    <div class="header">
+      <div>
+        <h1>Настройки</h1>
+        <div class="subtitle">Легенда цветов и управление данными</div>
+      </div>
+    </div>
+    <div class="section-title">Обозначения дней</div>
+    <div class="panel" id="settings-legend"></div>
+    <div class="section-title">Группы мышц</div>
+    <div class="panel" id="settings-muscles"></div>
+    <div class="section-title">Данные</div>
+    <div class="panel">
+      <button class="reset-btn" id="btn-reset"></button>
+      <div class="foot-note">Данные хранятся только на этом устройстве и никуда не отправляются.</div>
+    </div>
+  </section>
+
+  <!-- ================= TAB BAR ================= -->
+  <nav class="tabbar">
+    <button class="tab-btn active" data-tab="calendar"></button>
+    <button class="tab-btn" data-tab="stats"></button>
+    <button class="tab-btn" data-tab="settings"></button>
+  </nav>
+
+  <!-- ================= DOWNLOAD BUTTON ================= -->
+  <button class="download-btn" id="download-btn"></button>
+
+  <!-- ================= DAY EDITOR MODAL ================= -->
+  <div class="modal-backdrop" id="modal-backdrop" hidden>
+    <div class="modal-sheet" id="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="modal-title" id="modal-title">Дата</div>
+      <div class="segment-row">
+        <button class="segment-btn" id="seg-training"></button>
+        <button class="segment-btn" id="seg-rest"></button>
+      </div>
+      <div class="muscles-block" id="muscles-block" style="display:none;">
+        <div class="label">Что тренировал?</div>
+        <div class="chips-wrap" id="chips-wrap"></div>
+      </div>
+      <div class="supplement-row">
+        <label class="supplement-label-wrap" for="supplement-toggle" id="supplement-label"></label>
+        <label class="switch">
+          <input type="checkbox" id="supplement-toggle" />
+          <span class="switch-track"></span>
+        </label>
+      </div>
+      <div class="actions-row">
+        <button class="clear-btn" id="btn-clear-day"></button>
+        <button class="save-btn" id="btn-save-day">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* =======================================================
+   *  ICONS (inline SVG, no external font/image dependency)
+   * ======================================================= */
+  var ICONS = {
+    chevronLeft: '<path d="M15 18l-6-6 6-6"/>',
+    chevronRight: '<path d="M9 18l6-6-6-6"/>',
+    calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+    stats: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    barbell: '<path d="M6.5 6.5l11 11"/><path d="M21 21l-1-1"/><path d="M3 3l1 1"/><path d="M18 4l2 2-3 3-2-2z"/><path d="M4 18l2 2 3-3-2-2z"/><path d="M14.5 9.5l-5 5"/>',
+    moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+    flask: '<path d="M9 3h6"/><path d="M10 3v6.5L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9.5V3"/>',
+    trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1.5 14a2 2 0 0 1-2 1.8H8.5a2 2 0 0 1-2-1.8L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>'
+  };
+  function svg(name, size) {
+    size = size || 20;
+    return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + '</svg>';
+  }
+
+  /* =======================================================
+   *  CONSTANTS
+   * ======================================================= */
+  var STORAGE_KEY = 'training-calendar-data-v1';
+  var WEEKDAY_LABELS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+  var MONTH_LABELS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  var MUSCLE_GROUPS = [
+    { key: 'back', label: 'Спина', color: '#60A5FA' },
+    { key: 'chest', label: 'Грудь', color: '#F472B6' },
+    { key: 'biceps', label: 'Бицепс', color: '#34D399' },
+    { key: 'triceps', label: 'Трицепс', color: '#FBBF24' },
+    { key: 'shoulders', label: 'Плечи', color: '#A78BFA' },
+    { key: 'legs', label: 'Ноги', color: '#FB923C' },
+    { key: 'abs', label: 'Пресс', color: '#38BDF8' },
+    { key: 'cardio', label: 'Кардио', color: '#F87171' }
+  ];
+  function muscleByKey(key) {
+    for (var i = 0; i < MUSCLE_GROUPS.length; i++) if (MUSCLE_GROUPS[i].key === key) return MUSCLE_GROUPS[i];
+    return null;
+  }
+
+  /* =======================================================
+   *  DATE HELPERS
+   * ======================================================= */
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function dateKey(year, monthIndex, day) { return year + '-' + pad2(monthIndex + 1) + '-' + pad2(day); }
+  function dateKeyFromDate(d) { return dateKey(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function daysInMonth(year, monthIndex) { return new Date(year, monthIndex + 1, 0).getDate(); }
+  function mondayFirstIndex(jsDay) { return (jsDay + 6) % 7; }
+
+  function buildMonthMatrix(year, monthIndex) {
+    var firstOfMonth = new Date(year, monthIndex, 1);
+    var leading = mondayFirstIndex(firstOfMonth.getDay());
+    var totalDaysCurrent = daysInMonth(year, monthIndex);
+    var prevMonthIndex = monthIndex === 0 ? 11 : monthIndex - 1;
+    var prevYear = monthIndex === 0 ? year - 1 : year;
+    var totalDaysPrev = daysInMonth(prevYear, prevMonthIndex);
+    var cells = [];
+
+    for (var i = leading - 1; i >= 0; i--) {
+      var day = totalDaysPrev - i;
+      cells.push({ key: dateKey(prevYear, prevMonthIndex, day), day: day, inCurrentMonth: false, year: prevYear, monthIndex: prevMonthIndex });
+    }
+    for (var d = 1; d <= totalDaysCurrent; d++) {
+      cells.push({ key: dateKey(year, monthIndex, d), day: d, inCurrentMonth: true, year: year, monthIndex: monthIndex });
+    }
+    var nextMonthIndex = monthIndex === 11 ? 0 : monthIndex + 1;
+    var nextYear = monthIndex === 11 ? year + 1 : year;
+    var nextDay = 1;
+    while (cells.length % 7 !== 0 || cells.length < 42) {
+      cells.push({ key: dateKey(nextYear, nextMonthIndex, nextDay), day: nextDay, inCurrentMonth: false, year: nextYear, monthIndex: nextMonthIndex });
+      nextDay++;
+      if (cells.length >= 42) break;
+    }
+    return cells;
+  }
+
+  function formatHumanDate(year, monthIndex, day) {
+    return day + ' ' + MONTH_LABELS[monthIndex].toLowerCase() + ' ' + year;
+  }
+
+  /* =======================================================
+   *  STATE
+   * ======================================================= */
+  var data = {};
+  try { data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}; } catch (e) { data = {}; }
+
+  var now = new Date();
+  var viewedYear = now.getFullYear();
+  var viewedMonth = now.getMonth();
+  var todayKey = dateKeyFromDate(now);
+  var autoFollowToday = true;
+  var currentTab = 'calendar';
+
+  var modalDateKey = null;
+  var modalTempType = undefined;   // 'training' | 'rest' | undefined
+  var modalTempMuscles = [];
+  var modalTempSupplement = false;
+
+  function persist() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) { /* ignore quota errors */ }
+  }
+
+  /* =======================================================
+   *  DOM REFERENCES
+   * ======================================================= */
+  var elCalMonthLabel = document.getElementById('cal-month-label');
+  var elSummaryRow = document.getElementById('summary-row');
+  var elWeekdaysRow = document.getElementById('weekdays-row');
+  var elGrid = document.getElementById('calendar-grid');
+  var elStatsMonthLabel = document.getElementById('stats-month-label');
+  var elStatsCards = document.getElementById('stats-cards');
+  var elStatsConsistency = document.getElementById('stats-consistency');
+  var elStatsStreak = document.getElementById('stats-streak');
+  var elStatsMuscles = document.getElementById('stats-muscles');
+  var elSettingsLegend = document.getElementById('settings-legend');
+  var elSettingsMuscles = document.getElementById('settings-muscles');
+  var elBtnReset = document.getElementById('btn-reset');
+
+  var elModalBackdrop = document.getElementById('modal-backdrop');
+  var elModalTitle = document.getElementById('modal-title');
+  var elSegTraining = document.getElementById('seg-training');
+  var elSegRest = document.getElementById('seg-rest');
+  var elMusclesBlock = document.getElementById('muscles-block');
+  var elChipsWrap = document.getElementById('chips-wrap');
+  var elSupplementToggle = document.getElementById('supplement-toggle');
+  var elSupplementLabel = document.getElementById('supplement-label');
+  var elBtnClearDay = document.getElementById('btn-clear-day');
+  var elBtnSaveDay = document.getElementById('btn-save-day');
+  var elDownloadBtn = document.getElementById('download-btn');
+
+  /* =======================================================
+   *  STATIC LABELS / ICONS INIT
+   * ======================================================= */
+  document.getElementById('btn-prev-month').innerHTML = svg('chevronLeft', 20);
+  document.getElementById('btn-next-month').innerHTML = svg('chevronRight', 20);
+  document.getElementById('btn-stats-prev').innerHTML = svg('chevronLeft', 18);
+  document.getElementById('btn-stats-next').innerHTML = svg('chevronRight', 18);
+  elBtnReset.innerHTML = svg('trash', 18) + '<span>Сбросить все данные</span>';
+  elDownloadBtn.innerHTML = svg('download', 14) + '<span>Скачать index.html</span>';
+  elSegTraining.innerHTML = svg('barbell', 18) + '<span>Тренировка</span>';
+  elSegRest.innerHTML = svg('moon', 18) + '<span>Отдых</span>';
+  elBtnClearDay.innerHTML = svg('trash', 16) + '<span>Очистить</span>';
+  elSupplementLabel.innerHTML = svg('flask', 18) + '<span>Принял спортпит</span>';
+
+  var tabBtns = document.querySelectorAll('.tab-btn');
+  var tabIcons = { calendar: 'calendar', stats: 'stats', settings: 'settings' };
+  var tabLabels = { calendar: 'Календарь', stats: 'Статистика', settings: 'Настройки' };
+  tabBtns.forEach(function (btn) {
+    var tab = btn.getAttribute('data-tab');
+    btn.innerHTML = svg(tabIcons[tab], 22) + '<span>' + tabLabels[tab] + '</span>';
+    btn.addEventListener('click', function () { switchTab(tab); });
+  });
+
+  elWeekdaysRow.innerHTML = WEEKDAY_LABELS.map(function (w, i) {
+    return '<div class="weekday-label' + (i >= 5 ? ' weekend' : '') + '">' + w + '</div>';
+  }).join('');
+
+  /* =======================================================
+   *  TAB SWITCHING
+   * ======================================================= */
+  function switchTab(tab) {
+    currentTab = tab;
+    document.getElementById('view-calendar').classList.toggle('active', tab === 'calendar');
+    document.getElementById('view-stats').classList.toggle('active', tab === 'stats');
+    document.getElementById('view-settings').classList.toggle('active', tab === 'settings');
+    tabBtns.forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
+    });
+    if (tab === 'stats') renderStats();
+    if (tab === 'settings') renderSettings();
+  }
+
+  /* =======================================================
+   *  CALENDAR RENDERING
+   * ======================================================= */
+  function renderCalendar() {
+    elCalMonthLabel.textContent = MONTH_LABELS[viewedMonth] + ' ' + viewedYear;
+    var matrix = buildMonthMatrix(viewedYear, viewedMonth);
+
+    var training = 0, rest = 0, supplement = 0;
+    matrix.forEach(function (cell) {
+      if (!cell.inCurrentMonth) return;
+      var e = data[cell.key];
+      if (e && e.type === 'training') training++;
+      if (e && e.type === 'rest') rest++;
+      if (e && e.supplement) supplement++;
+    });
+
+    elSummaryRow.innerHTML =
+      '<div class="summary-pill" style="border-color:var(--green)"><div class="summary-dot" style="background:var(--green)"></div><span>' + training + ' тренировок</span></div>' +
+      '<div class="summary-pill" style="border-color:var(--red)"><div class="summary-dot" style="background:var(--red)"></div><span>' + rest + ' отдыха</span></div>' +
+      '<div class="summary-pill" style="border-color:var(--amber)"><div class="summary-dot" style="background:var(--amber)"></div><span>' + supplement + ' спортпит</span></div>';
+
+    var html = '';
+    for (var r = 0; r < 6; r++) {
+      html += '<div class="week-row">';
+      for (var c = 0; c < 7; c++) {
+        var cell = matrix[r * 7 + c];
+        var entry = data[cell.key];
+        var isTraining = entry && entry.type === 'training';
+        var isRest = entry && entry.type === 'rest';
+        var classes = 'day-cell';
+        if (!cell.inCurrentMonth) classes += ' dim';
+        if (cell.key === todayKey) classes += ' today';
+        if (isTraining) classes += ' training';
+        if (isRest) classes += ' rest';
+        if (c >= 5 && !isTraining && !isRest) classes += ' weekend-day';
+
+        var indicators = '';
+        if (isTraining && entry.muscles && entry.muscles.length) {
+          entry.muscles.slice(0, 4).forEach(function (mKey) {
+            var mg = muscleByKey(mKey);
+            indicators += '<div class="muscle-dot" style="background:' + (mg ? mg.color : '#22C55E') + '"></div>';
+          });
+        }
+        if (isRest) indicators += svg('moon', 10);
+
+        var suppBadge = (entry && entry.supplement) ? '<div class="supp-badge">' + svg('flask', 9) + '</div>' : '';
+
+        html += '<div class="' + classes + '" data-key="' + cell.key + '" data-year="' + cell.year + '" data-month="' + cell.monthIndex + '" data-day="' + cell.day + '">' +
+          '<div class="day-num">' + cell.day + '</div>' +
+          '<div class="day-indicators">' + indicators + '</div>' +
+          suppBadge +
+          '</div>';
+      }
+      html += '</div>';
+    }
+    elGrid.innerHTML = html;
+
+    var cellEls = elGrid.querySelectorAll('.day-cell');
+    cellEls.forEach(function (cellEl) {
+      cellEl.addEventListener('click', function () {
+        var key = cellEl.getAttribute('data-key');
+        var y = parseInt(cellEl.getAttribute('data-year'), 10);
+        var m = parseInt(cellEl.getAttribute('data-month'), 10);
+        var d = parseInt(cellEl.getAttribute('data-day'), 10);
+        openDayModal(key, formatHumanDate(y, m, d));
+      });
+    });
+  }
+
+  function setViewedMonth(year, month) {
+    var y = year, m = month;
+    if (m < 0) { m = 11; y -= 1; }
+    else if (m > 11) { m = 0; y += 1; }
+    var t = new Date();
+    autoFollowToday = (y === t.getFullYear() && m === t.getMonth());
+    viewedYear = y; viewedMonth = m;
+  }
+
+  document.getElementById('btn-prev-month').addEventListener('click', function () {
+    setViewedMonth(viewedYear, viewedMonth - 1);
+    renderCalendar();
+  });
+  document.getElementById('btn-next-month').addEventListener('click', function () {
+    setViewedMonth(viewedYear, viewedMonth + 1);
+    renderCalendar();
+  });
+  document.getElementById('btn-today').addEventListener('click', function () {
+    var t = new Date();
+    autoFollowToday = true;
+    todayKey = dateKeyFromDate(t);
+    viewedYear = t.getFullYear();
+    viewedMonth = t.getMonth();
+    renderCalendar();
+  });
+  document.getElementById('btn-stats-prev').addEventListener('click', function () {
+    setViewedMonth(viewedYear, viewedMonth - 1);
+    renderStats();
+  });
+  document.getElementById('btn-stats-next').addEventListener('click', function () {
+    setViewedMonth(viewedYear, viewedMonth + 1);
+    renderStats();
+  });
+
+  /* =======================================================
+   *  STATS RENDERING
+   * ======================================================= */
+  function renderStats() {
+    elStatsMonthLabel.textContent = MONTH_LABELS[viewedMonth] + ' ' + viewedYear;
+    var matrix = buildMonthMatrix(viewedYear, viewedMonth);
+    var monthCells = matrix.filter(function (c) { return c.inCurrentMonth; });
+
+    var training = 0, rest = 0, supplement = 0;
+    var muscleCounts = {};
+    MUSCLE_GROUPS.forEach(function (m) { muscleCounts[m.key] = 0; });
+    var currentStreak = 0, bestStreak = 0;
+
+    monthCells.forEach(function (cell) {
+      var e = data[cell.key];
+      if (e && e.type === 'training') {
+        training++;
+        currentStreak++;
+        if (currentStreak > bestStreak) bestStreak = currentStreak;
+        (e.muscles || []).forEach(function (mk) { muscleCounts[mk] = (muscleCounts[mk] || 0) + 1; });
+      } else {
+        currentStreak = 0;
+      }
+      if (e && e.type === 'rest') rest++;
+      if (e && e.supplement) supplement++;
+    });
+
+    var marked = training + rest;
+    var consistency = marked > 0 ? Math.round((training / marked) * 100) : 0;
+    var maxMuscleCount = 1;
+    Object.keys(muscleCounts).forEach(function (k) { if (muscleCounts[k] > maxMuscleCount) maxMuscleCount = muscleCounts[k]; });
+
+    elStatsCards.innerHTML =
+      '<div class="stat-card" style="border-color:var(--green)">' + svg('barbell', 22) + '<div class="value">' + training + '</div><div class="label">Тренировок</div></div>' +
+      '<div class="stat-card" style="border-color:var(--red)">' + svg('moon', 22) + '<div class="value">' + rest + '</div><div class="label">Отдыха</div></div>' +
+      '<div class="stat-card" style="border-color:var(--amber)">' + svg('flask', 22) + '<div class="value">' + supplement + '</div><div class="label">Спортпит</div></div>';
+
+    elStatsConsistency.innerHTML =
+      '<div class="info"><div class="title">Дисциплина тренировок</div><div class="sub">Доля тренировок среди отмеченных дней</div></div>' +
+      '<div class="value">' + consistency + '%</div>';
+
+    elStatsStreak.innerHTML =
+      '<div class="info"><div class="title">Лучшая серия</div><div class="sub">Максимум подряд тренировок без отдыха</div></div>' +
+      '<div class="value" style="color:var(--blue)">' + bestStreak + ' дн.</div>';
+
+    var sortedMuscles = MUSCLE_GROUPS.map(function (m) {
+      return { key: m.key, label: m.label, color: m.color, count: muscleCounts[m.key] || 0 };
+    }).sort(function (a, b) { return b.count - a.count; });
+
+    elStatsMuscles.innerHTML = sortedMuscles.map(function (m) {
+      return '<div class="muscle-bar-row">' +
+        '<div class="muscle-label-wrap"><div class="muscle-dot" style="background:' + m.color + '"></div><div class="muscle-label">' + m.label + '</div></div>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + ((m.count / maxMuscleCount) * 100) + '%;background:' + m.color + '"></div></div>' +
+        '<div class="muscle-count">' + m.count + '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  /* =======================================================
+   *  SETTINGS RENDERING
+   * ======================================================= */
+  function renderSettings() {
+    elSettingsLegend.innerHTML =
+      '<div class="legend-row"><div class="legend-swatch" style="background:var(--green-bg);border-color:var(--green)"></div>' +
+      '<div><div class="legend-title">Зелёный — тренировка</div><div class="legend-sub">День отмечен как тренировочный, точки показывают группы мышц</div></div></div>' +
+      '<div class="legend-row"><div class="legend-swatch" style="background:var(--red-bg);border-color:var(--red)"></div>' +
+      '<div><div class="legend-title">Красный — отдых</div><div class="legend-sub">День отмечен как день отдыха</div></div></div>' +
+      '<div class="legend-row"><div class="legend-swatch" style="background:var(--surface-alt);border-color:var(--border)"></div>' +
+      '<div><div class="legend-title">Серый — не отмечено</div><div class="legend-sub">День без записи</div></div></div>' +
+      '<div class="legend-row"><div class="legend-badge-swatch" style="background:var(--amber);color:#1A1206">' + svg('flask', 11) + '</div>' +
+      '<div><div class="legend-title">Жёлтый значок — спортпит</div><div class="legend-sub">В этот день был принят спортивное питание</div></div></div>';
+
+    elSettingsMuscles.innerHTML = MUSCLE_GROUPS.map(function (m) {
+      return '<div class="muscle-list-row"><div class="legend-dot" style="background:' + m.color + '"></div><div class="muscle-label">' + m.label + '</div></div>';
+    }).join('');
+  }
+
+  elBtnReset.addEventListener('click', function () {
+    var ok = window.confirm('Сбросить все данные?\n\nЭто удалит все отметки о тренировках, отдыхе и спортпите. Действие нельзя отменить.');
+    if (ok) {
+      data = {};
+      persist();
+      renderCalendar();
+      renderStats();
+    }
+  });
+
+  /* =======================================================
+   *  DAY EDITOR MODAL
+   * ======================================================= */
+  function refreshMuscleChips() {
+    elChipsWrap.innerHTML = MUSCLE_GROUPS.map(function (mg) {
+      var active = modalTempMuscles.indexOf(mg.key) !== -1;
+      return '<div class="chip' + (active ? ' active' : '') + '" data-key="' + mg.key + '" style="background:' + (active ? mg.color + '26' : 'var(--surface-alt)') + ';border-color:' + (active ? mg.color : 'var(--border)') + '">' +
+        '<div class="chip-dot" style="background:' + mg.color + '"></div><span>' + mg.label + '</span></div>';
+    }).join('');
+    elChipsWrap.querySelectorAll('.chip').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        var key = chip.getAttribute('data-key');
+        var idx = modalTempMuscles.indexOf(key);
+        if (idx === -1) modalTempMuscles.push(key); else modalTempMuscles.splice(idx, 1);
+        refreshMuscleChips();
+      });
+    });
+  }
+
+  function refreshModalSegments() {
+    elSegTraining.classList.toggle('active-training', modalTempType === 'training');
+    elSegRest.classList.toggle('active-rest', modalTempType === 'rest');
+    elMusclesBlock.style.display = modalTempType === 'training' ? 'block' : 'none';
+    if (modalTempType === 'training') refreshMuscleChips();
+  }
+
+  function openDayModal(key, label) {
+    modalDateKey = key;
+    modalTitleSet(label);
+    var entry = data[key];
+    modalTempType = entry ? entry.type : undefined;
+    modalTempMuscles = entry && entry.muscles ? entry.muscles.slice() : [];
+    modalTempSupplement = entry ? !!entry.supplement : false;
+    elSupplementToggle.checked = modalTempSupplement;
+    refreshModalSegments();
+    elModalBackdrop.hidden = false;
+  }
+  function modalTitleSet(label) { elModalTitle.textContent = label; }
+
+  function closeDayModal() {
+    elModalBackdrop.hidden = true;
+    modalDateKey = null;
+  }
+
+  elModalBackdrop.addEventListener('click', function (e) {
+    if (e.target === elModalBackdrop) closeDayModal();
+  });
+  document.getElementById('modal-sheet').addEventListener('click', function (e) { e.stopPropagation(); });
+
+  elSegTraining.addEventListener('click', function () {
+    modalTempType = (modalTempType === 'training') ? undefined : 'training';
+    refreshModalSegments();
+  });
+  elSegRest.addEventListener('click', function () {
+    modalTempType = (modalTempType === 'rest') ? undefined : 'rest';
+    refreshModalSegments();
+  });
+  elSupplementToggle.addEventListener('change', function () {
+    modalTempSupplement = elSupplementToggle.checked;
+  });
+
+  elBtnClearDay.addEventListener('click', function () {
+    if (modalDateKey) {
+      delete data[modalDateKey];
+      persist();
+      renderCalendar();
+    }
+    closeDayModal();
+  });
+
+  elBtnSaveDay.addEventListener('click', function () {
+    if (modalDateKey) {
+      if (!modalTempType) {
+        delete data[modalDateKey];
+      } else {
+        data[modalDateKey] = {
+          type: modalTempType,
+          muscles: modalTempType === 'training' ? modalTempMuscles.slice() : [],
+          supplement: modalTempSupplement
+        };
+      }
+      persist();
+      renderCalendar();
+    }
+    closeDayModal();
+  });
+
+  /* =======================================================
+   *  DOWNLOAD "index.html" BUTTON
+   * ======================================================= */
+  elDownloadBtn.addEventListener('click', function () {
+    try {
+      var prevDisplay = elDownloadBtn.style.display;
+      elDownloadBtn.style.display = 'none';
+      var htmlOut = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      elDownloadBtn.style.display = prevDisplay || '';
+      var blob = new Blob([htmlOut], { type: 'text/html' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    } catch (err) {
+      console.error('Download failed', err);
+    }
+  });
+
+  /* =======================================================
+   *  AUTO "TODAY" SYNC (keeps highlighted day/month current)
+   * ======================================================= */
+  setInterval(function () {
+    var t = new Date();
+    var nextKey = dateKeyFromDate(t);
+    if (nextKey !== todayKey) {
+      todayKey = nextKey;
+      if (autoFollowToday) {
+        viewedYear = t.getFullYear();
+        viewedMonth = t.getMonth();
+      }
+      if (currentTab === 'calendar') renderCalendar();
+    }
+  }, 60000);
+
+  /* =======================================================
+   *  INITIAL RENDER
+   * ======================================================= */
+  renderCalendar();
+})();
+</script>
+</body>
+</html>
